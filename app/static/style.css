@@ -31,7 +31,7 @@ header .wrap { max-width: 960px; }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
 .brand img { width: 42px; height: 42px; border-radius: 10px; object-fit: contain;
   box-shadow: 0 0 0 1px var(--border), 0 6px 20px rgba(0,0,0,.5); }
-.brand span { font-family: 'all-round-gothic', 'Space Grotesk', sans-serif; font-weight: 700; letter-spacing: .06em; font-size: 19px; }
+.brand span { font-family: 'all-round-gothic', 'Space Grotesk', sans-serif; font-weight: 600; letter-spacing: .06em; font-size: 19px; }
 .brand span em { font-style: normal; color: var(--cyan); }
 .brand-text { display: flex; flex-direction: column; gap: 2px; }
 .brand-text small { font-family: 'Inter', sans-serif; font-weight: 500; font-size: 11px; letter-spacing: .28em; color: var(--muted); text-transform: uppercase; }
@@ -83,8 +83,8 @@ nav a:hover { color: var(--text); background: rgba(255,255,255,.05); }
 .switch.on .knob { left: 23px; }
 /* Small muted line under a screen name (standings, dashboard). */
 .display-sub { display: block; font-size: 12px; color: var(--muted); }
-h1 { font-family: 'all-round-gothic', 'Space Grotesk', sans-serif; font-size: 20px; margin: 4px 0 2px; }
-h2 { font-family: 'all-round-gothic', 'Space Grotesk', sans-serif; font-size: 15px; margin: 18px 0 6px; }
+h1 { font-family: 'all-round-gothic', 'Space Grotesk', sans-serif; font-weight: 600; font-size: 20px; margin: 4px 0 2px; }
+h2 { font-family: 'all-round-gothic', 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px; margin: 18px 0 6px; }
 .sub { color: var(--muted); font-size: 13px; }
 .game-head {
   display: flex; justify-content: space-between; align-items: baseline;
