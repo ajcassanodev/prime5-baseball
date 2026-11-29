@@ -430,6 +430,19 @@ def test_dashboard_renders_ticker(con, client):
         assert card in out
 
 
+def test_ticker_full_bleed_css():
+    # Nov 29, 2026 (B): the strip + status run the whole screen width,
+    # breaking out of the 720px content wrap; overflow-x: clip (not
+    # hidden) keeps the 100vw breakout from adding a horizontal
+    # scrollbar without breaking the pick page's sticky lineup bar.
+    css = open(os.path.join(os.path.dirname(__file__), "..", "app",
+                            "static", "style.css")).read()
+    assert "overflow-x: clip" in css
+    assert ".tk-strip {" in css
+    assert "width: 100vw; margin-left: calc(50% - 50vw)" in css
+    assert ".tk-status > span + span { border-left:" in css
+
+
 def test_dashboard_json(con, client):
     load_real_seed(con)
     demo = make_demo(con)

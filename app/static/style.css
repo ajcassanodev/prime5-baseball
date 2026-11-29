@@ -23,6 +23,10 @@ body {
   margin: 0; background: var(--bg); color: var(--text);
   font-family: 'Inter', -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-size: 15px; line-height: 1.45;
+  /* Full-bleed ticker (Nov 29): the 100vw breakout below needs a
+     horizontal-overflow guard, and overflow-x: clip (not hidden) keeps
+     the pick page's sticky lineup bar working. */
+  overflow-x: hidden; overflow-x: clip;
 }
 a { color: var(--accent); }
 .wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
@@ -388,13 +392,17 @@ a.h2h-pair:hover { background: var(--surface-muted); border-radius: 8px; }
    only, so the "light" feel comes from color/size/spacing: the face
    runs in off-white with the softer gold reserved for leading numbers,
    on panels lifted one shade above the page. */
-.tk-strip { background: var(--surface-lift); border: 1px solid var(--border-lift); border-radius: 12px; padding: 8px 0; overflow: hidden; white-space: nowrap; font-size: 12px; margin-bottom: 12px; }
+/* Full-bleed ticker (Nov 29, B): the strip + status run the whole
+   screen width, breaking out of the 720px content wrap. */
+.tk-strip { background: var(--surface-lift); border-top: 1px solid var(--border-lift); border-bottom: 1px solid var(--border-lift); border-radius: 0; width: 100vw; margin-left: calc(50% - 50vw); padding: 8px 16px; overflow: hidden; white-space: nowrap; font-size: 12px; margin-bottom: 12px; }
 .tk-track { display: inline-flex; align-items: center; animation: tk-tick 36s linear infinite; will-change: transform; }
 @keyframes tk-tick { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .tk-chip { background: var(--accent); color: var(--accent-text); font-weight: 800; font-size: 11px; letter-spacing: .08em; padding: 3px 8px; border-radius: 4px; flex-shrink: 0; margin-right: 16px; }
 .tk-item { font-family: 'archive-matrix', 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: .02em; color: var(--matrix-text); flex-shrink: 0; margin-right: 16px; }
 .tk-item.gold { color: var(--gold-soft); }
-.tk-status { display: flex; justify-content: space-around; gap: 8px; padding: 10px 16px; font-size: 12px; color: var(--muted); background: var(--surface-lift); border: 1px solid var(--border-lift); border-radius: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.tk-status { display: flex; gap: 0; padding: 10px 0; font-size: 12px; color: var(--muted); background: var(--surface-lift); border-top: 1px solid var(--border-lift); border-bottom: 1px solid var(--border-lift); border-radius: 0; width: 100vw; margin-left: calc(50% - 50vw); margin-bottom: 12px; flex-wrap: nowrap; }
+.tk-status > span { flex: 1; text-align: center; }
+.tk-status > span + span { border-left: 1px solid var(--border-lift); }
 .tk-status b { font-family: 'archive-matrix', 'Space Grotesk', sans-serif; font-weight: 700; color: var(--gold-soft); font-size: 17px; }
 .tk-mile { padding: 10px 16px; background: var(--surface-lift); border: 1px solid var(--border-lift); border-radius: 12px; margin-bottom: 12px; }
 .tk-mlabel { display: flex; justify-content: space-between; font-family: 'archive-matrix', 'Space Grotesk', sans-serif; font-weight: 700; font-size: 13px; letter-spacing: .02em; }
