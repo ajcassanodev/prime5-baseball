@@ -1,15 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ member.display_name }}'s Dashboard — Prime5 Baseball{% endblock %}
 {% block content %}
-<div class="dash-head">
-  <div>
-    <div class="dash-eyebrow">PRIME5 BASEBALL{% if playground %} · PLAYGROUND{% endif %}</div>
-    <h1 class="dash-title">{{ member.display_name }}'s Dashboard</h1>
-    <p class="sub"><b>{{ member.display_name }}</b>{% if member.display_sub %}<span class="display-sub">{{ member.display_sub }}</span>{% endif %}{% if member.is_test %} <span class="tag">test member</span>{% endif %}</p>
-  </div>
-  <div class="dash-badge">{{ week_label }}</div>
-</div>
-
 {% if ticker %}
 {% macro tk_items(items, hidden=false) -%}
   {%- for item in items %}
@@ -23,7 +14,18 @@
   <span>STREAK <b id="tkStreak">{{ ticker.status.streak }}</b></span>
   <span>{{ ticker.status.division_name|upper }} <b id="tkRank">{{ ticker.status.rank_ordinal }}</b></span>
 </div>
+{% endif %}
 
+<div class="dash-head">
+  <div>
+    <div class="dash-eyebrow">PRIME5 BASEBALL{% if playground %} · PLAYGROUND{% endif %}</div>
+    <h1 class="dash-title">{{ member.display_name }}'s Dashboard</h1>
+    <p class="sub"><b>{{ member.display_name }}</b>{% if member.display_sub %}<span class="display-sub">{{ member.display_sub }}</span>{% endif %}{% if member.is_test %} <span class="tag">test member</span>{% endif %}</p>
+  </div>
+  <div class="dash-badge">{{ week_label }}</div>
+</div>
+
+{% if ticker %}
 <div class="tk-mile">
   <div class="tk-mlabel"><span id="tkMlabel">{{ ticker.milestone.stage_label }}</span><span id="tkMcount">{{ ticker.milestone.progress }} / {{ ticker.milestone.target }}</span></div>
   <div class="tk-mbar"><div class="tk-mfill" id="tkMfill" style="width:{{ ticker.milestone.pct }}%"></div></div>

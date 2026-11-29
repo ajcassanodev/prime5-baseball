@@ -419,6 +419,12 @@ def test_dashboard_renders_ticker(con, client):
     assert "Pags 5" in out
     # Existing cards untouched and still in order after the ticker.
     assert out.index("tk-strip") < out.index("MY PICKS")
+    # B placement (Nov 29, 2026): strip + status sit right under the
+    # header, above the dashboard title; milestone + recap stay below it.
+    assert out.index("tk-strip") < out.index("dash-title")
+    assert out.index("tk-status") < out.index("dash-title")
+    assert out.index("dash-title") < out.index("tk-mile")
+    assert out.index("dash-title") < out.index("HOW FRIDAY WENT")
     for card in ("MY PICKS", "TOP PERFORMERS", "STANDINGS — TOP 5",
                  "HOW SCORING WORKS"):
         assert card in out
