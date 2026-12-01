@@ -169,14 +169,59 @@ def draw_for_tuesday(tuesday: date, unused: list) -> str:
     return rng.choice(sorted(unused))
 
 
+# Bundled week files live next to the pool file: a seed file for a
+# Friday lets the rotation load that Friday with no live MLB call
+# at all (the /schedule endpoint rate-limits the server, Dec 1,
+# 2026). Generated with scripts/fetch_seed.py --date <friday>.
+SEED_DIR = Path(__file__).resolve().parent.parent / "data"
+
+
+def load_seed_friday(friday_date: str, seed_dir=None) -> dict | None:
+    """The bundled seed file for one Friday, or None when there is
+    none. Validates the file's date and full-slate size; a corrupt
+    file raises MlbError (a fetch failure, not a silent fallback to
+    a live fetch that would hit the same rate limit).
+    """
+    if seed_dir is None:
+        seed_dir = SEED_DIR
+    path = seed_dir / f"seed_friday_{friday_date}.json"
+    if not path.exists():
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise mlb_mod.MlbError(
+            f"bundled seed file {path} is unreadable: {exc}") from exc
+    if data.get("friday_date") != friday_date:
+        raise mlb_mod.MlbError(
+            f"bundled seed file {path} is for {data.get('friday_date')},"
+            f" not {friday_date}")
+    games = data.get("games", [])
+    if len(games) < MIN_GAMES:
+        raise mlb_mod.MlbError(
+            f"{friday_date} has {len(games)} games in its seed file,"
+            f" need {MIN_GAMES}")
+    return data
+
+
 def fetch_friday(friday_date: str) -> dict:
     """Fetch one Friday fully into memory (schedule + every boxscore),
     seed-file shaped: {games, players, rosters, lineups, stats}.
+
+    Prefers a bundled seed file (data/seed_friday_<date>.json) when
+    one exists — the rotation then needs no live MLB call for the
+    Friday's games. Otherwise fetches live.
 
     Raises mlb_mod.MlbError on any fetch failure, and when the
     Friday turns out short of a full slate — the caller treats
     either as 'do not rotate, keep the current week'.
     """
+    seed = load_seed_friday(friday_date)
+    if seed is not None:
+        print(f"playground rotation: {friday_date} loaded from bundled"
+              " seed file")
+        return seed
     games = mlb_mod.parse_schedule(mlb_mod.fetch_schedule(friday_date))
     if len(games) < MIN_GAMES:
         raise mlb_mod.MlbError(

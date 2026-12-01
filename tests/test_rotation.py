@@ -7,6 +7,7 @@ schedule with N Final games, one generic boxscore per game, season
 stats for every requested player, and an hourly forecast.
 """
 from datetime import date
+import json
 
 import pytest
 from conftest import build_week, make_member
@@ -127,8 +128,11 @@ def _schedule_stub(counts=None, season_default=12):
 
 
 @pytest.fixture()
-def network(monkeypatch):
-    """Stub every network call the rotation touches."""
+def network(monkeypatch, tmp_path):
+    """Stub every network call the rotation touches, and point the
+    seed-file dir at an empty dir so fetch_friday uses the stubs
+    instead of the repo's real seed files."""
+    monkeypatch.setattr(rotation_mod, "SEED_DIR", tmp_path)
     monkeypatch.setattr(mlb_mod, "fetch_schedule",
                         _schedule_stub({"2026-03-27": 8}))
     monkeypatch.setattr(mlb_mod, "fetch_boxscore",
@@ -198,6 +202,39 @@ def test_bundled_pool_missing_file_fails_loudly(con, monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="cannot load bundled playground pool"):
         rotation_mod.ensure_pool(con)
     assert rotation_mod._pool_rows(con) == []  # nothing half-inserted
+
+
+def test_fetch_friday_prefers_bundled_seed_file(monkeypatch, tmp_path):
+    """A seed file for the drawn Friday means no live fetch at all."""
+    seed = {
+        "friday_date": "2026-08-21",
+        "games": [
+            {"game_pk": 9000 + i, "game_date_utc": "2026-08-21T23:05:00Z",
+             "status": "Final", "home_team": "BOS", "away_team": "NYY",
+             "home_starter_mlb_id": None, "away_starter_mlb_id": None}
+            for i in range(12)],
+        "players": [], "lineups": [], "stats": [], "rosters": []}
+    (tmp_path / "seed_friday_2026-08-21.json").write_text(json.dumps(seed))
+    monkeypatch.setattr(rotation_mod, "SEED_DIR", tmp_path)
+    monkeypatch.setattr(mlb_mod, "fetch_schedule",
+                        lambda *a, **k: (_ for _ in ()).throw(
+                            mlb_mod.MlbError("api down")))
+    data = rotation_mod.fetch_friday("2026-08-21")
+    assert len(data["games"]) == 12
+
+
+def test_fetch_friday_rejects_wrong_date_seed_file(monkeypatch, tmp_path):
+    seed = {"friday_date": "2026-08-14", "games": []}
+    (tmp_path / "seed_friday_2026-08-21.json").write_text(json.dumps(seed))
+    monkeypatch.setattr(rotation_mod, "SEED_DIR", tmp_path)
+    with pytest.raises(mlb_mod.MlbError, match="not 2026-08-21"):
+        rotation_mod.fetch_friday("2026-08-21")
+
+
+def test_aug_21_seed_file_loads():
+    """The shipped Aug 21 seed file: 15 games, loads with no network."""
+    data = rotation_mod.fetch_friday("2026-08-21")
+    assert len(data["games"]) == 15
 
 
 def test_draw_is_deterministic_and_never_repeats(con):
