@@ -165,7 +165,10 @@ def _playground_with_picks(con):
 
 # ---------------------------------------------------------------- pool
 
-def test_pool_build_keeps_only_full_slates(con, network):
+def test_pool_build_loads_bundled_pool(con):
+    """ensure_pool loads data/playground_pool_2026.json (precomputed
+    Dec 1, 2026) — no live API calls, so a /schedule outage cannot
+    block the pool build."""
     build_week(con)
     rows = rotation_mod.ensure_pool(con)
     dates = [r["friday_date"] for r in rows]
@@ -173,9 +176,28 @@ def test_pool_build_keeps_only_full_slates(con, network):
     assert len(rows) == 26  # 27 Fridays minus Mar 27
     assert all(r["games"] >= 10 for r in rows)
     sep25 = [r for r in rows if r["friday_date"] == "2026-09-25"][0]
+    assert sep25["games"] == 17
     assert sep25["drawn_on"] == "2026-09-25"  # already used
     # Second build is a no-op — same rows, no duplicates.
     assert len(rotation_mod.ensure_pool(con)) == 26
+
+
+def test_dec_1_draw_is_aug_21(con):
+    """The Nov 27 dry run drew Aug 21 for Dec 1 — the bundled pool
+    must reproduce it exactly."""
+    build_week(con)
+    rotation_mod.ensure_pool(con)
+    rows = rotation_mod._pool_rows(con)
+    unused = [r["friday_date"] for r in rows if r["drawn_on"] is None]
+    assert rotation_mod.draw_for_tuesday(TUE_DEC_1, unused) == "2026-08-21"
+
+
+def test_bundled_pool_missing_file_fails_loudly(con, monkeypatch, tmp_path):
+    build_week(con)
+    monkeypatch.setattr(rotation_mod, "POOL_PATH", tmp_path / "nope.json")
+    with pytest.raises(RuntimeError, match="cannot load bundled playground pool"):
+        rotation_mod.ensure_pool(con)
+    assert rotation_mod._pool_rows(con) == []  # nothing half-inserted
 
 
 def test_draw_is_deterministic_and_never_repeats(con):

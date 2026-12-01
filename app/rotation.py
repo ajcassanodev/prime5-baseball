@@ -7,9 +7,13 @@ weekly through the January testing window until he stops it.
 Rules:
 - Pool: 2026 regular-season Fridays with a FULL slate (10+
   scheduled games, doubleheaders counted game by game). The pool is
-  fetched once from the MLB Stats API and cached in the
-  playground_fridays table; the current week (Sep 25, 2026) is
-  recorded as drawn at pool build so it is never redrawn.
+  bundled as data/playground_pool_2026.json (precomputed from the
+  MLB Stats API Dec 1, 2026 — the season is over, so it never
+  changes) and cached in the playground_fridays table on first use;
+  the current week (Sep 25, 2026) is recorded as drawn at pool
+  build so it is never redrawn. Bundled, not fetched live: building
+  it live fires 27 /schedule requests in a burst, and that endpoint
+  rate-limits the server (Dec 1, 2026).
 - Draw: random, seeded deterministically by the Tuesday date, so a
   failed rotation retries the same Friday and the draw is
   reproducible. No repeats until the pool is exhausted; on
@@ -38,8 +42,10 @@ Runs from the poller (poller/poll.py, no --date): on Tuesdays it
 rotates if due; on Fridays it ingests. `poll.py --rotate` runs a
 rotation check on demand.
 """
+import json
 import random
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import db as dbmod
@@ -51,6 +57,13 @@ ET = ZoneInfo("America/New_York")
 # A playable Friday needs a full slate: 10+ scheduled games,
 # doubleheaders counted game by game.
 MIN_GAMES = 10
+
+# The eligible-Friday pool, precomputed Dec 1, 2026
+# (scripts/build_pool.py) — the 2026 season is over, so it never
+# changes. Loaded from the file instead of fetched live: building it
+# live fires 27 /schedule requests in a burst, and that endpoint
+# rate-limits the server (Dec 1, 2026).
+POOL_PATH = Path(__file__).resolve().parent.parent / "data" / "playground_pool_2026.json"
 
 # 2026 regular season ran Mar 26–Sep 27; Mar 27 is its first Friday,
 # Sep 25 its last. Mar 27 itself had only 8 games, so the 10-game
@@ -94,41 +107,53 @@ def _pool_rows(con) -> list:
     return [dict(r) for r in rows]
 
 
-def ensure_pool(con) -> list:
-    """Build the eligible-Friday pool on first use (27 schedule
-    fetches, cached in the DB afterwards) and return its rows.
+def load_bundled_pool(path=None) -> list:
+    """The eligible-Friday pool from the bundled data file, as a
+    sorted [(friday_date, games), ...] list.
 
-    The build fetches every 2026 Friday's schedule and keeps the
-    ones with 10+ games. It is built fully in memory first, so a
-    failed fetch inserts nothing and the next run retries the whole
-    build. The current playground week is recorded as drawn (with
-    its own date — a Friday, so it can never match a Tuesday
-    rotation check) so it is never redrawn.
+    Precomputed Dec 1, 2026 (scripts/build_pool.py) from the MLB
+    Stats API — the 2026 season is over, so the pool is fixed. It
+    is bundled instead of fetched live: building it live fires 27
+    /schedule requests in a burst, and that endpoint rate-limits
+    the server (Dec 1, 2026). A missing or unreadable file is a
+    deploy problem and fails loudly.
+    """
+    if path is None:
+        path = POOL_PATH
+    try:
+        with open(path, encoding="utf-8") as fh:
+            rows = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(
+            f"cannot load bundled playground pool {path}: {exc}") from exc
+    return sorted((row["friday_date"], int(row["games"])) for row in rows)
+
+
+def ensure_pool(con) -> list:
+    """Cache the bundled pool in playground_fridays on first use
+    and return its rows.
+
+    The current playground week is recorded as drawn (with its own
+    date — a Friday, so it can never match a Tuesday rotation
+    check) so it is never redrawn.
     """
     rows = _pool_rows(con)
     if rows:
         return rows
     week = playground_week(con)
     current = week["friday_date"] if week else None
-    eligible = []
-    for friday in season_fridays():
-        games = mlb_mod.parse_schedule(
-            mlb_mod.fetch_schedule(friday.isoformat()))
-        if len(games) >= MIN_GAMES:
-            eligible.append((friday.isoformat(), len(games)))
-    if current and current not in {d for d, _ in eligible}:
-        # A short-slate current week still counts as used.
-        current_games = len(mlb_mod.parse_schedule(
-            mlb_mod.fetch_schedule(current)))
-        eligible.append((current, current_games))
-    for friday_date, games in sorted(eligible):
+    bundled = load_bundled_pool()
+    if current and current not in {d for d, _ in bundled}:
+        raise RuntimeError(
+            f"current playground week {current} is not in the bundled pool")
+    for friday_date, games in bundled:
         drawn_on = friday_date if friday_date == current else None
         con.execute(
             "INSERT OR IGNORE INTO playground_fridays"
             " (friday_date, games, drawn_on) VALUES (?, ?, ?)",
             (friday_date, games, drawn_on))
     con.commit()
-    print(f"playground pool: {len(eligible)} eligible Fridays"
+    print(f"playground pool: {len(bundled)} eligible Fridays"
           f" (current week {current} marked used)")
     return _pool_rows(con)
 
