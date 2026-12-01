@@ -17,11 +17,10 @@
 Pure parsing helpers (parse_forecast, compass, conditions_text) so
 tests run on fixture payloads with no network.
 """
-import json
-import urllib.error
-import urllib.request
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
+
+from . import httpget as httpget_mod
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
@@ -71,11 +70,11 @@ class WeatherError(Exception):
 
 
 def _get_json(url: str, timeout: int = 20) -> dict:
-    req = urllib.request.Request(url, headers={"User-Agent": "prime5-baseball/0.1"})
+    # Via curl (app/httpget.py): same HTTP/2 requirement as the MLB API —
+    # Python's stdlib urllib speaks HTTP/1.1 only.
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.load(resp)
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as exc:
+        return httpget_mod.get_json(url, timeout=timeout)
+    except httpget_mod.HttpGetError as exc:
         raise WeatherError(f"Open-Meteo request failed: {url}: {exc}") from exc
 
 

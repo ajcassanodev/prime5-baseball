@@ -18,11 +18,10 @@ No SLA, undocumented, commercial-use unguaranteed. The parsing helpers
 (parse_schedule / parse_boxscore / parse_game_log) are pure functions so
 tests can run on fixture dicts with no network.
 """
-import json
-import urllib.error
-import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
+
+from . import httpget as httpget_mod
 
 BASE_URL = "https://statsapi.mlb.com/api/v1"
 LIVE_BASE_URL = "https://statsapi.mlb.com/api/v1.1"
@@ -45,11 +44,11 @@ class MlbError(Exception):
 
 
 def _get_json(url: str, timeout: int = 20) -> dict:
-    req = urllib.request.Request(url, headers={"User-Agent": "prime5-baseball/0.1"})
+    # Via curl (app/httpget.py): statsapi.mlb.com rejects HTTP/1.1 with
+    # 406, and Python's stdlib cannot speak HTTP/2.
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.load(resp)
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as exc:
+        return httpget_mod.get_json(url, timeout=timeout)
+    except httpget_mod.HttpGetError as exc:
         raise MlbError(f"MLB Stats API request failed: {url}: {exc}") from exc
 
 
